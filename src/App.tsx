@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, Suspense, lazy } from 'react';
 import { ReferralCase, StudentNEAE, EvaluationSession, QuarterlyReview, MedicalReferralObservations, GeneratedMedicalReport } from './types';
 import { INITIAL_STUDENTS_NEAE } from './data/initialData';
 import { FirebaseService, CurrentUserSession } from './services/firebaseService';
+import { consumeOrientacionSsoTicket } from './services/osSsoBridge';
 import { logSecurityEvent } from './utils/privacyAudit';
 import { Header } from './components/Header';
 import { CaseDetailModal } from './components/CaseDetailModal';
@@ -248,6 +249,27 @@ export function App() {
 
     addToast('success', `Sesión iniciada como ${session.name}.`);
   };
+
+  // San Buenaventura OS · Acceso directo SSO sin contraseña
+  useEffect(() => {
+    let active = true;
+    consumeOrientacionSsoTicket().then((ssoUser) => {
+      if (!active || !ssoUser) return;
+      const isCounselorOrDir =
+        ssoUser.role === 'orientacion' ||
+        ssoUser.role === 'direccion' ||
+        ssoUser.email.toLowerCase() === 'orientacionep@sanbuenaventura.org' ||
+        ssoUser.email.toLowerCase() === 'belenhernando@sanbuenaventura.org';
+
+      handleLoginSuccess(isCounselorOrDir ? 'ORIENTADOR_ADMIN' : 'DOCENTE_NEAE', {
+        name: ssoUser.name,
+        email: ssoUser.email,
+      });
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleLogout = useCallback((dueToInactivity = false) => {
     if (dueToInactivity && currentUser) {
